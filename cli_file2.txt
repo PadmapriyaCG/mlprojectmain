@@ -1,0 +1,110 @@
+import joblib
+import pandas as pd
+import numpy as np
+
+# ==========================
+# Load Saved Files
+# ==========================
+model = joblib.load("knn_path_loss_model.pkl")
+scaler = joblib.load("feature_scaler.pkl")
+feature_columns = joblib.load("feature_columns.pkl")
+
+print("Model loaded successfully!")
+
+print("\n==============================")
+print("5G PATH LOSS PREDICTION SYSTEM")
+print("==============================")
+
+# ==========================
+# Collect User Input
+# ==========================
+user_data = {}
+
+for feature in feature_columns:
+    while True:
+        try:
+            value = float(input(f"Enter {feature}: "))
+            user_data[feature] = value
+            break
+        except ValueError:
+            print("Please enter a valid numeric value.")
+
+# Convert to DataFrame
+input_df = pd.DataFrame([user_data])
+
+# Scale Input
+input_scaled = scaler.transform(input_df)
+
+# Predict
+prediction = model.predict(input_scaled)[0]
+
+# ==========================
+# Estimated Confidence
+# ==========================
+# ==========================
+# Estimated Confidence
+# ==========================
+
+# Distances for the user's input
+distances, indices = model.kneighbors(input_scaled)
+
+avg_distance = np.mean(distances)
+
+# Get K value
+k = model.n_neighbors
+
+# Calculate neighbor distances for training data
+train_distances, _ = model.kneighbors(
+    model._fit_X,
+    n_neighbors=k + 1
+)
+
+# Remove self-distance (0.0)
+train_distances = train_distances[:, 1:]
+
+# Average distance of each training sample
+train_avg = np.mean(train_distances, axis=1)
+
+# Min and Max distance
+min_dist = train_avg.min()
+max_dist = train_avg.max()
+
+# Confidence calculation
+confidence = (max_dist - avg_distance) / (max_dist - min_dist)
+
+confidence = np.clip(confidence, 0, 1)
+
+confidence *= 100
+
+# ==========================
+# Confidence Interpretation
+# ==========================
+if confidence >= 85:
+    status = "Very High"
+elif confidence >= 70:
+    status = "High"
+elif confidence >= 50:
+    status = "Moderate"
+else:
+    status = "Low"
+    
+
+# ==========================
+# Output
+# ==========================
+print("\n========================================")
+print("Prediction Completed Successfully")
+print("========================================")
+
+print(f"Predicted Path Loss : {prediction:.2f} dB")
+print(f"Estimated Confidence : {confidence:.2f}%")
+print(f"K Value : {model.n_neighbors}")
+print(f"Average Neighbor Distance : {avg_distance:.4f}")
+print(f"Confidence Level : {status}")
+
+print("\nNeighbor Distances:")
+
+for i, d in enumerate(distances[0], start=1):
+    print(f"Neighbor {i}: {d:.4f}")
+
+print("========================================")
